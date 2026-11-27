@@ -7,7 +7,7 @@ type automate_nd = {
     nb_etats: int;
     initiaux: bool array;
     terminaux: bool array;
-    transitions: int array array array  (* transitions.(q).(a) donne l'array indiquant pour chaque sommet q' si q->q' par a *)
+    transitions: bool array array array  (* transitions.(q).(a) donne l'array indiquant pour chaque sommet q' si q->q' par a *)
 }
 
 type automate_d = {
