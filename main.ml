@@ -1,7 +1,8 @@
 (* définition des types, éventuellement changer pour adapter à l'usage *)
 (* un caractère a est représenté par l'entier int_of_char a *)
+let nb_chars = 256
 
-type regexp = Empty | Epsilon | L of int | Union of int*int | Cat of int*int | Star of int
+type regexp = Epsilon | L of int | Union of regexp*regexp | Cat of regep*regexp | Star of regexp
 
 type automate_nd = {
     nb_etats: int;
@@ -24,13 +25,24 @@ type langage_local = {
     has_epsilon: bool
 }
 
-
 let regexp_of_string (s:string) : regexp = (* Nikita *)
     ()  (* TODO: transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
 
 
 let lineariser (e:regexp) : regexp*(int->int) = (*Basile*)
-    ()  (* TODO: prend une regexp et renvoie sa version linéarisée + une fonction int->int d'oubli des marques *)
+    let h = Hashtbl.create nb_chars in
+    let rec aux reg clock = 	(* regexp->int->regexp*)
+    	match reg with
+    	| Epsilon -> Epsilon
+    	| L x -> begin
+    			Hashtbl.add h clock x;
+    			L clock
+    		end
+    	| Union (x, y) -> Union (aux x (clock + 1), aux y (clock + 1))
+    	| Cat (x, y) -> Cat (aux x (clock + 1), aux y (clock + 1))
+    	| Star x -> Star aux x (clock + 1) (*les nouveaux indices créés par cette fonction pour la regexp ne sont pas consécutifs mais cela n'a pas d'importance*)
+    in
+    (aux e 0, Hashtbl.find h)
 
 
 let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
