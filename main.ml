@@ -1,5 +1,6 @@
 (* définition des types, éventuellement changer pour adapter à l'usage *)
 (* un caractère a est représenté par l'entier int_of_char a *)
+(* test coucou *)
 
 type regexp = Empty | Epsilon | L of int | Union of int*int | Cat of int*int | Star of int
 
