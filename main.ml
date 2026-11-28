@@ -29,7 +29,7 @@ let regexp_of_string (s:string) : regexp = (* Nikita *)
     ()  (* TODO: transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
 
 
-let lineariser (e:regexp) : regexp*(int->int) =
+let lineariser (e:regexp) : regexp*(int->int) = (*Basile*)
     ()  (* TODO: prend une regexp et renvoie sa version linéarisée + une fonction int->int d'oubli des marques *)
 
 
