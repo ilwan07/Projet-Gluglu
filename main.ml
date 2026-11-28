@@ -25,7 +25,7 @@ type langage_local = {
 }
 
 
-let regexp_of_string (s:string) : regexp =
+let regexp_of_string (s:string) : regexp = (* Nikita *)
     ()  (* TODO: transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
 
 
@@ -33,7 +33,7 @@ let lineariser (e:regexp) : regexp*(int->int) =
     ()  (* TODO: prend une regexp et renvoie sa version linéarisée + une fonction int->int d'oubli des marques *)
 
 
-let local_of_regexp (e:regexp) : langage_local =
+let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
     ()  (* TODO: renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
 
 
