@@ -30,8 +30,8 @@ let regexp_of_string (s:string) : regexp = (* Nikita *)
     ()  (* TODO: transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
 
 
-let lineariser (e:regexp) : regexp*(int->int) =
-    (* prend une regexp et renvoie sa version linéarisée (0 réservé pour epsilon) + une fonction int->int d'oubli des marques *)
+let lineariser (e:regexp) : regexp*int*(int->int) =
+    (* prend une regexp et renvoie sa version linéarisée (0 réservé pour epsilon) + le numéro du charactère max + une fonction int->int d'oubli des marques *)
     let h = Hashtbl.create nb_chars in
     let clock = ref 0 in
     let rec aux reg = 	(* regexp>regexp*)
@@ -46,20 +46,20 @@ let lineariser (e:regexp) : regexp*(int->int) =
     	| Cat (x, y) -> Cat (aux x, aux y)
     	| Star x -> Star (aux x)
     in
-    (aux e, Hashtbl.find h)
+    (aux e, !clock, Hashtbl.find h)
 
 
 let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
     ()  (* TODO: renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
 
 
-let build_automate_local (lang:langage_local) : automate_d =
-    (* construit l'automate déterministe qui reconnait le langage local lang *)
+let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d =
+    (* construit l'automate déterministe qui reconnait le langage local lang sur un alphabet de nb_local_chars caractères, qui est marqué *)
     let auto = {
-                nb_etats=nb_chars;
+                nb_etats=nb_local_chars+1;
                 initial=0;
-                terminaux=Array.make nb_chars false;
-                transitions=Array.init nb_chars (fun _ -> Array.make nb_chars (-1))
+                terminaux=Array.make (nb_local_chars+1) false;
+                transitions=Array.init (nb_local_chars+1) (fun _ -> Array.make (nb_local_chars+1) (-1))
                 } in
     (* états terminaux *)
     List.iter (fun c -> auto.terminaux.(c) <- true) lang.suffixes;
