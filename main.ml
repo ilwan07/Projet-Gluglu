@@ -97,7 +97,7 @@ let lineariser (e:regexp) : regexp * int * (int->int) =
 let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
     (* TODO: renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
     ()
-
+*)
 
 let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d =
     (* construit l'automate déterministe qui reconnait le langage local lang sur un alphabet de nb_local_chars caractères, qui est marqué *)
@@ -116,7 +116,7 @@ let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d 
     List.iter (fun (c1, c2) -> auto.transitions.(c1).(c2) <- c2) lang.facteurs;
     auto
 
-
+(*
 let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
     ()  (* TODO: applique l'oubli du marquage à l'automate_d local pour créer un automate_nd *)
 
