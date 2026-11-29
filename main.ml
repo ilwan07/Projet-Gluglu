@@ -3,7 +3,14 @@
 let nb_chars = 256
 let epsilon = 0  (* pour les automates utilisant des lettres et epsilon comme états *)
 
-type regexp = Epsilon | L of int | Union of regexp*regexp | Cat of regexp*regexp | Star of regexp
+type regexp = 
+    | Epsilon 
+    | L of int 
+    | Union of regexp*regexp 
+    | Cat of regexp*regexp 
+    | Star of regexp
+
+exception Invalid_regexp of string
 
 type automate_nd = {
     nb_etats: int;
@@ -13,44 +20,83 @@ type automate_nd = {
 }
 
 type automate_d = {
-    nb_etats: int;                                        
+    nb_etats: int;
     initial: int;
-    terminaux: bool array;  
-    transitions: int array array  (* transitions.(q).(a) donne le sommet obtenu par lecture de a depuis q, -1 s'il n'existe pas *)
+    terminaux: bool array;
+    transitions: int array array (* transitions.(q).(a) donne le sommet obtenu par lecture de a depuis q, -1 s'il n'existe pas *)
 }
 
 type langage_local = {
     prefixes: int list;
     suffixes: int list;
-    facteurs: (int*int) list;
+    facteurs: (int * int) list;
     has_epsilon: bool
 }
 
-let regexp_of_string (s:string) : regexp = (* Nikita *)
-    ()  (* TODO: transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
+
+(* Inspiré de https://en.wikipedia.org/wiki/Reverse_Polish_notation 
+Quelques examples:
+    Notation infixe <=> Notation postfixe |> Utilisation de regexp_of_string
+    "a.b" <=> "ab." |> regexp_of_string "ab."
+    "(a|c).(b|d)" <=> "db|ca|." |> regexp_of_string "db|ca|."
+    "((a.b)|(c.d))*" <=> "dc.ba.|*" |> regexp_of_string "dc.ba.|*"
+ *)
+let regexp_of_string (s : string) : regexp = (* Nikita *)
+    (* transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
+    let stack = Stack.create () in
+    let pop1 op =
+        (* pops une expression régulière pour un opérateur unaire *)
+        match Stack.pop_opt stack with
+        | Some e -> e
+        | None -> raise (Invalid_regexp ("Pas assez d'opérandes pour l'opérateur " ^ op))
+    in
+    let pop2 op =
+        (* extrait deux valeurs d'expressions régulières pour les opérateurs binaires *)
+        match Stack.pop_opt stack, Stack.pop_opt stack with
+        | Some left, Some right -> (left, right)
+        | _ -> raise (Invalid_regexp ("Pas assez d'opérandes pour l'opérateur " ^ op))
+    in
+    String.iter (fun c ->
+        match c with
+        | 'e' | 'E' -> Stack.push Epsilon stack
+        | '*' -> let rexp = pop1 "*" in Stack.push (Star rexp) stack
+        | '+' | '|' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
+        | '.' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
+        | _ -> 
+                let code = Char.code c in
+                if code >= 0 && code < nb_chars then Stack.push (L code) stack
+                else raise (Invalid_regexp ("Charactère hors range"))
+    ) s;
+    match Stack.pop_opt stack with
+    (* dépile l'unique élément restant = une expression régulière finale *)
+    | Some res ->
+            if Stack.is_empty stack then res
+            else raise (Invalid_regexp "Opérandes superflus restent sur la pile")
+    | None -> raise (Invalid_regexp "Expression régulière est vide")
 
 
-let lineariser (e:regexp) : regexp*int*(int->int) =
+let lineariser (e:regexp) : regexp * int * (int->int) =
     (* prend une regexp et renvoie sa version linéarisée (0 réservé pour epsilon) + le numéro du charactère max + une fonction int->int d'oubli des marques *)
     let h = Hashtbl.create nb_chars in
     let clock = ref 0 in
-    let rec aux reg = 	(* regexp>regexp*)
-    	match reg with
-    	| Epsilon -> Epsilon
-    	| L x -> begin
-    		incr clock;
-    		Hashtbl.add h !clock x;
-    		L !clock
-    		end
-    	| Union (x, y) -> Union (aux x, aux y)
-    	| Cat (x, y) -> Cat (aux x, aux y)
-    	| Star x -> Star (aux x)
+    let rec aux reg = (* regexp>regexp*)
+        match reg with
+        | Epsilon -> Epsilon
+        | L x -> begin
+            incr clock;
+            Hashtbl.add h !clock x;
+            L !clock
+            end
+        | Union (x, y) -> Union (aux x, aux y)
+        | Cat (x, y) -> Cat (aux x, aux y)
+        | Star x -> Star (aux x)
     in
     (aux e, !clock, Hashtbl.find h)
 
-
+(*
 let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
-    ()  (* TODO: renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
+    (* TODO: renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
+    ()
 
 
 let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d =
@@ -89,3 +135,4 @@ let main () =
 
 
 let () = main ()  (* évaluer la fonction main *)
+*)
