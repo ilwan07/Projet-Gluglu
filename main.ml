@@ -11,6 +11,7 @@ type regexp =
     | Star of regexp
 
 exception Invalid_regexp of string
+exception Break
 
 type automate_nd = {
     nb_etats: int;
@@ -32,6 +33,11 @@ type langage_local = {
     facteurs: (int * int) list;
     has_epsilon: bool
 }
+
+let rec pow2 (n:int) : int =
+    (* calcule 2 puissance n *)
+    if n=0 then 0
+    else 2*(pow2 (n-1))
 
 
 (* Inspiré de https://en.wikipedia.org/wiki/Reverse_Polish_notation 
@@ -141,11 +147,69 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
 
 
 let determiniser (automate:automate_nd) : automate_d =
-    ()  (* déterminise un automate_nd en automate_d *)
+    (* déterminise un automate_nd en automate_d (attention : temps exponentiel) *)
+    (* amélioration possible : préalablement calculer les parties accessibles (pas de changement pire cas mais souvent mieux) *)
+    let n = pow2 automate.nb_etats in
+    let nchars = n-1 in
+    let index_of_part (part:bool array) : int =
+        (* associer à une partie son indice correspondant *)
+        (* à l'indice, on ajoute 1 pour le 1er élément, 2 pour le 2e, 4 pour le 3e, etc. *)
+        let index = ref 0 in
+        Array.iteri (fun i b -> index := !index + (if b then pow2 i else 0)) part;
+        !index
+    in
+    let part_of_index (i:int) : bool array =
+        (* inversement, donne la partie associée à l'index *)
+        let arr = Array.make automate.nb_etats false in
+        let index = ref i in
+        let counter = ref automate.nb_etats in
+        while !counter >= 0 do
+            if !index mod 2 = 1 then arr.(automate.nb_etats-(!counter)) <- true;
+            index := !index/2;
+            decr counter
+        done;
+        arr
+    in
+    let delta_partie (partie:bool array) (a:int) : bool array =
+        (* prend une partie des états de l'automate initial et renvoie la partie des états alors accessibles en lisant a *)
+        let new_part = Array.make automate.nb_etats false in
+        for q=0 to automate.nb_etats-1 do
+            if partie.(q) then
+                for q'=0 to automate.nb_etats-1 do
+                    if automate.transitions.(q).(a).(q') then new_part.(q') <- true
+                done
+        done;
+        new_part
+    in
+    let ad = {
+              nb_etats=n;
+              initial=automate.initial;
+              terminaux=Array.make n false;
+              transitions=Array.init n (fun _ -> Array.make nchars (-1))
+             } in
+    (* déterminer parties terminales *)
+    for sp=0 to n-1 do  (* itération sur chaque partie (par index) *)
+        let partie = part_of_index sp in
+        try
+        for t=0 to automate.nb_etats-1 do  (* vérifier si un élément de la partie est terminal *)
+            if partie.(t) && automate.terminaux.(t) then begin
+                ad.terminaux.(sp) <- true;
+                raise Break
+            end
+        done
+        with Break -> ()
+    done;
+    (* calculer les transitions *)
+    for sp=0 to n-1 do  (* itération sur chaque partie (par index) *)
+        for c=0 to nchars-1 do  (* itération sur les caractères (ASCII) possibles *)
+            ad.transitions.(sp).(c) <- index_of_part (delta_partie (part_of_index sp) c)
+        done
+    done;
+    ad
 
 
 let reconnait (mot:string) (automate:automate_d) : bool =
-    ()  (* TODO: renvoie un bool indiquant si s est reconnu par l'automate *)
+    ()  (* TODO: renvoie un bool indiquant si le mot est reconnu par l'automate *)
 
 
 
