@@ -58,9 +58,9 @@ let regexp_of_string (s : string) : regexp = (* Nikita *)
     in
     String.iter (fun c ->
         match c with
-        | 'e' | 'E' -> Stack.push Epsilon stack
+        | '?' -> let rexp = pop1 "?" in Stack.push (Union (rexp, Epsilon)) stack
         | '*' -> let rexp = pop1 "*" in Stack.push (Star rexp) stack
-        | '+' | '|' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
+        | '|' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
         | '.' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
         | _ -> 
                 let code = Char.code c in
@@ -129,8 +129,8 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
     in
     for i = 0 to n do
     for j = 0 to nb_chars do
-     if automate.transitions.(i).(j) <> -1 do
-     	trans.(automate.transitions.(i).(j)).(i).(fct_oubli j) -> true
+     if automate.transitions.(i).(j) <> -1 then
+     	trans.(automate.transitions.(i).(j)).(i).(fct_oubli j) <- true
     done;
     done;
     { nb_etats = n;
@@ -138,7 +138,6 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
     terminaux = t;
     transitions = trans
 }
-    
 
 
 let determiniser (automate:automate_nd) : automate_d =
