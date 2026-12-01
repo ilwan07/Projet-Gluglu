@@ -93,11 +93,10 @@ let lineariser (e:regexp) : regexp * int * (int->int) =
     in
     (aux e, !clock, Hashtbl.find h)
 
-(*
+
 let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
     (* TODO: renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
     ()
-*)
 
 let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d =
     (* construit l'automate déterministe qui reconnait le langage local lang sur un alphabet de nb_local_chars caractères, qui est marqué *)
