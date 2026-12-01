@@ -40,7 +40,7 @@ let rec pow2 (n:int) : int =
     else 2*(pow2 (n-1))
 
 
-(* Inspiré de https://en.wikipedia.org/wiki/Reverse_Polish_notation 
+(* Inspiré de https://en.wikipedia.org/wiki/Reverse_Polish_notation
 Quelques examples:
     Notation infixe <=> Notation postfixe |> Utilisation de regexp_of_string
     "a.b" <=> "ab." |> regexp_of_string "ab."
@@ -68,7 +68,7 @@ let regexp_of_string (s : string) : regexp = (* Nikita *)
         | '*' -> let rexp = pop1 "*" in Stack.push (Star rexp) stack
         | '|' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
         | '.' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
-        | _ -> 
+        | _ ->
                 let code = Char.code c in
                 if code >= 0 && code < nb_chars then Stack.push (L code) stack
                 else raise (Invalid_regexp ("Charactère hors range"))
@@ -123,27 +123,25 @@ let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d 
 
 
 let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
-    let n = automate.nb_etats
-    in
-    let i = automate.initial
-    in
-    let t = Array.init n (fun i -> automate.terminaux.(i))
-    in
-    let trans = Array.init nb_chars 
-    	(fun _ -> Array.init n 
-    		(fun _ -> Array.make n false))
+    let n = automate.nb_etats in
+    let i = automate.initial in
+    let t = Array.init n (fun i -> automate.terminaux.(i)) in
+    let trans = Array.init nb_chars
+        (fun _ -> Array.init n 
+            (fun _ -> Array.make n false))
     in
     for i = 0 to n do
-    for j = 0 to nb_chars do
-     if automate.transitions.(i).(j) <> -1 then
-     	trans.(automate.transitions.(i).(j)).(i).(fct_oubli j) <- true
+        for j = 0 to nb_chars do
+            if automate.transitions.(i).(j) <> -1 then
+            trans.(automate.transitions.(i).(j)).(i).(fct_oubli j) <- true
+        done
     done;
-    done;
-    { nb_etats = n;
-    initial = i;
-    terminaux = t;
-    transitions = trans
-}
+    {
+     nb_etats = n;
+     initial = i;
+     terminaux = t;
+     transitions = trans
+    }
 
 
 let determiniser (automate:automate_nd) : automate_d =
