@@ -116,13 +116,13 @@ let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d 
     List.iter (fun (c1, c2) -> auto.transitions.(c1).(c2) <- c2) lang.facteurs;
     auto
 
-(*
+
 let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
     ()  (* TODO: applique l'oubli du marquage à l'automate_d local pour créer un automate_nd *)
 
 
 let determiniser (automate:automate_nd) : automate_d =
-    ()  (* TODO: déterminise un automate_nd en automate_d *)
+    ()  (* déterminise un automate_nd en automate_d *)
 
 
 let reconnait (mot:string) (automate:automate_d) : bool =
@@ -135,4 +135,3 @@ let main () =
 
 
 let () = main ()  (* évaluer la fonction main *)
-*)
