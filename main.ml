@@ -181,7 +181,7 @@ let determiniser (automate:automate_nd) : automate_d =
     in
     let ad = {
               nb_etats=n;
-              initial=automate.initial;
+              initial=pow2 automate.initial;
               terminaux=Array.make n false;
               transitions=Array.init n (fun _ -> Array.make nchars (-1))
              } in
