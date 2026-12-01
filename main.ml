@@ -14,7 +14,7 @@ exception Invalid_regexp of string
 
 type automate_nd = {
     nb_etats: int;
-    initiaux: bool array;
+    initial : int; (*ce n'est pas le cas général mais on en n'a pas besoin*)
     terminaux: bool array;
     transitions: bool array array array  (* transitions.(q).(a) donne l'array indiquant pour chaque sommet q' si q->q' par a *)
 }
@@ -79,7 +79,7 @@ let lineariser (e:regexp) : regexp * int * (int->int) =
     (* prend une regexp et renvoie sa version linéarisée (0 réservé pour epsilon) + le numéro du charactère max + une fonction int->int d'oubli des marques *)
     let h = Hashtbl.create nb_chars in
     let clock = ref 0 in
-    let rec aux reg = (* regexp>regexp*)
+    let rec aux reg = (* regexp->regexp*)
         match reg with
         | Epsilon -> Epsilon
         | L x -> begin
@@ -117,7 +117,28 @@ let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d 
 
 
 let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
-    ()  (* TODO: applique l'oubli du marquage à l'automate_d local pour créer un automate_nd *)
+    let n = automate.nb_etats
+    in
+    let i = automate.initial
+    in
+    let t = Array.init n (fun i -> automate.terminaux.(i))
+    in
+    let trans = Array.init nb_chars 
+    	(fun _ -> Array.init n 
+    		(fun _ -> Array.make n false))
+    in
+    for i = 0 to n do
+    for j = 0 to nb_chars do
+     if automate.transitions.(i).(j) <> -1 do
+     	trans.(automate.transitions.(i).(j)).(i).(fct_oubli j) -> true
+    done;
+    done;
+    { nb_etats = n;
+    initial = i;
+    terminaux = t;
+    transitions = trans
+}
+    
 
 
 let determiniser (automate:automate_nd) : automate_d =
