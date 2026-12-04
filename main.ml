@@ -207,6 +207,7 @@ let determiniser (automate:automate_nd) : automate_d =
 
 
 let reconnait (mot:string) (automate:automate_d) : bool =
+    (*La fonction renvoie un bool indiquant si le mot est reconnu(Ilwan, t'es content ?*)
     let delta q a =
         automate.transitions.(q).(a)
     in
