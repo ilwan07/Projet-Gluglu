@@ -207,7 +207,15 @@ let determiniser (automate:automate_nd) : automate_d =
 
 
 let reconnait (mot:string) (automate:automate_d) : bool =
-    ()  (* TODO: renvoie un bool indiquant si le mot est reconnu par l'automate *)
+    let delta q a =
+        automate.transitions.(q).(a)
+    in
+    let n = String.length mot in
+    let rec move q index =
+        if index = n then q
+        else move (delta q mot.[index]) (i+1)
+    in
+    automate.terminaux.(move automate.initial 0)
 
 
 
