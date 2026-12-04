@@ -214,7 +214,7 @@ let reconnait (mot:string) (automate:automate_d) : bool =
     let n = String.length mot in
     let rec move q index =
         if index = n then q
-        else move (delta q mot.[index]) (i+1)
+        else move (delta q (int_of_char mot.[index])) (index+1)
     in
     automate.terminaux.(move automate.initial 0)
 
