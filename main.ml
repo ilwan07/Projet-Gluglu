@@ -1,13 +1,15 @@
 (* définition des types et constantes *)
 (* un caractère a est représenté par l'entier int_of_char a, epsilon est représenté par le caractère de code 0 *)
 let nb_chars = 256
-let epsilon = 0  (* pour les automates utilisant des lettres et epsilon comme états *)
+(* pour les automates utilisant des lettres et epsilon comme états : *)
+let epsilon = 0
+let sigma = 1
 
 type regexp = 
-    | Epsilon 
-    | L of int 
-    | Union of regexp*regexp 
-    | Cat of regexp*regexp 
+    | Epsilon
+    | L of int
+    | Union of regexp*regexp
+    | Cat of regexp*regexp
     | Star of regexp
 
 exception Invalid_regexp of string
@@ -21,7 +23,7 @@ type automate_nd = {
 }
 
 type automate_d = {
-    nb_etats: int;
+    nb_etats: int;  (* pour l'automate local, c'est égal à nb_chars_local+1 *)
     initial: int;
     terminaux: bool array;
     transitions: int array array (* transitions.(q).(a) donne le sommet obtenu par lecture de a depuis q, -1 s'il n'existe pas *)
@@ -67,11 +69,11 @@ let regexp_of_string (s : string) : regexp = (* Nikita *)
         | '?' -> let rexp = pop1 "?" in Stack.push (Union (rexp, Epsilon)) stack
         | '*' -> let rexp = pop1 "*" in Stack.push (Star rexp) stack
         | '|' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
-        | '.' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
-        | _ ->
-                let code = Char.code c in
-                if code >= 0 && code < nb_chars then Stack.push (L code) stack
-                else raise (Invalid_regexp ("Charactère hors range"))
+        | '@' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
+        | '.' -> Stack.push (L sigma) stack
+        | _ -> let code = Char.code c in
+               if code >= 2 && code < nb_chars then Stack.push (L code) stack
+               else raise (Invalid_regexp ("Charactère hors range"))
     ) s;
     match Stack.pop_opt stack with
     (* dépile l'unique élément restant = une expression régulière finale *)
@@ -82,17 +84,17 @@ let regexp_of_string (s : string) : regexp = (* Nikita *)
 
 
 let lineariser (e:regexp) : regexp * int * (int->int) =
-    (* prend une regexp et renvoie sa version linéarisée (0 réservé pour epsilon) + le numéro du charactère max + une fonction int->int d'oubli des marques *)
+    (* prend une regexp et renvoie sa version linéarisée (0/1 réservé pour epsilon/sigma) + le numéro du charactère max + une fonction int->int d'oubli des marques *)
     let h = Hashtbl.create nb_chars in
-    let clock = ref 0 in
-    let rec aux reg = (* regexp->regexp*)
+    let clock = ref 1 in
+    let rec aux (reg:regexp) : regexp =  (* construit la regexp linéaire *)
         match reg with
         | Epsilon -> Epsilon
         | L x -> begin
-            incr clock;
-            Hashtbl.add h !clock x;
-            L !clock
-            end
+                 incr clock;
+                 Hashtbl.add h !clock x;
+                 L !clock
+                 end
         | Union (x, y) -> Union (aux x, aux y)
         | Cat (x, y) -> Cat (aux x, aux y)
         | Star x -> Star (aux x)
@@ -106,11 +108,12 @@ let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
 
 let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d =
     (* construit l'automate déterministe qui reconnait le langage local lang sur un alphabet de nb_local_chars caractères, qui est marqué *)
+    let n = nb_local_chars+1 in
     let auto = {
-                nb_etats=nb_local_chars+1;
+                nb_etats=n;
                 initial=0;
-                terminaux=Array.make (nb_local_chars+1) false;
-                transitions=Array.init (nb_local_chars+1) (fun _ -> Array.make (nb_local_chars+1) (-1))
+                terminaux=Array.make n false;
+                transitions=Array.init n (fun _ -> Array.make n (-1))
                 } in
     (* états terminaux *)
     List.iter (fun c -> auto.terminaux.(c) <- true) lang.suffixes;
@@ -123,17 +126,18 @@ let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d 
 
 
 let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
+    (* applique l'oubli du marquage à l'automate_d local pour créer un automate_nd *)
     let n = automate.nb_etats in
     let i = automate.initial in
-    let t = Array.init n (fun i -> automate.terminaux.(i)) in
-    let trans = Array.init nb_chars
-        (fun _ -> Array.init n 
+    let t = Array.init n (fun j -> automate.terminaux.(j)) in
+    let trans = Array.init n
+        (fun _ -> Array.init nb_chars
             (fun _ -> Array.make n false))
     in
-    for i = 0 to n do
-        for j = 0 to nb_chars do
-            if automate.transitions.(i).(j) <> -1 then
-            trans.(automate.transitions.(i).(j)).(i).(fct_oubli j) <- true
+    for q = 0 to n do
+        for a = 0 to n-1 do  (* l'automate est local, il possède nb_chars_local+1 états *)
+            if automate.transitions.(q).(a) <> -1 then
+            trans.(q).(fct_oubli a).(automate.transitions.(q).(a)) <- true
         done
     done;
     {
@@ -146,6 +150,7 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
 
 let determiniser (automate:automate_nd) : automate_d =
     (* déterminise un automate_nd en automate_d (attention : temps exponentiel) *)
+    (* TODO: une transition par sigma prend lapriorité sur toutes les autres : c'est la seule sortant s'il y en a une *)
     (* amélioration possible : préalablement calculer les parties accessibles (pas de changement pire cas mais souvent mieux) *)
     let n = pow2 automate.nb_etats in
     let nchars = n-1 in
@@ -207,7 +212,7 @@ let determiniser (automate:automate_nd) : automate_d =
 
 
 let reconnait (mot:string) (automate:automate_d) : bool =
-    (*La fonction renvoie un bool indiquant si le mot est reconnu(Ilwan, t'es content ?*)
+    (* renvoie un bool indiquant si le mot est reconnu *)
     let delta q a =
         automate.transitions.(q).(a)
     in
