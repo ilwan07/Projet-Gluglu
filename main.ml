@@ -152,7 +152,7 @@ let rec local_of_regexp (e : regexp) : langage_local =
             {
                 prefixes = l.prefixes;
                 suffixes = l.suffixes;
-                (* Formule: F(e1_étoile) = F(e1) U (S(e1) X P(e2)) *)
+                (* Formule: F(e_étoile) = F(e) U (S(e) X P(e)) *)
                 facteurs = l.facteurs @ (produit_cartesien l.suffixes l.prefixes);
                 has_epsilon = true
             }
