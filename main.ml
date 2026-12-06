@@ -45,11 +45,11 @@ let rec pow2 (n:int) : int =
 (* Inspiré de https://en.wikipedia.org/wiki/Reverse_Polish_notation
 Quelques examples:
     Notation infixe <=> Notation postfixe |> Utilisation de regexp_of_string
-    "a.b" <=> "ab." |> regexp_of_string "ab."
-    "(a|c).(b|d)" <=> "db|ca|." |> regexp_of_string "db|ca|."
-    "((a.b)|(c.d))*" <=> "dc.ba.|*" |> regexp_of_string "dc.ba.|*"
+    "a@b" <=> "ab@" |> regexp_of_string "ab@"
+    "(a|c)@(b|d)" <=> "db|ca|@" |> regexp_of_string "db|ca|@"
+    "((a@b)|(c@d))*" <=> "dc@ba@|*" |> regexp_of_string "dc@ba@|*"
  *)
-let regexp_of_string (s : string) : regexp = (* Nikita *)
+let regexp_of_string (s : string) : regexp =
     (* transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
     let stack = Stack.create () in
     let pop1 op =
@@ -102,9 +102,61 @@ let lineariser (e:regexp) : regexp * int * (int->int) =
     (aux e, !clock, Hashtbl.find h)
 
 
-let local_of_regexp (e:regexp) : langage_local = (* Nikita *)
-    (* TODO: renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
-    ()
+let rec produit_cartesien (l1 : 'a list) (l2 : 'b list) : ('a * 'b) list =
+    (* Génère toutes les paires possibles (x, y) des éléments de l1 et l2 *)
+    match l1 with
+    | [] -> []
+    | x :: xs -> (List.map (fun y -> (x, y)) l2) @ (produit_cartesien xs l2)
+
+
+let rec local_of_regexp (e : regexp) : langage_local = 
+    (* Renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
+    match e with
+    | Epsilon ->
+            {
+                prefixes = [];
+                suffixes = [];
+                facteurs = [];
+                has_epsilon = true
+            }
+    | L c ->
+            {
+                prefixes = [c];
+                suffixes = [c];
+                facteurs = [];
+                has_epsilon = false
+            }
+    | Union (e1, e2) ->
+            let l1 = local_of_regexp e1 in
+            let l2 = local_of_regexp e2 in
+            {
+                prefixes = l1.prefixes @ l2.prefixes;
+                suffixes = l1.suffixes @ l2.suffixes;
+                facteurs = l1.facteurs @ l2.facteurs;
+                has_epsilon = l1.has_epsilon || l2.has_epsilon
+            }
+    | Cat (e1, e2) ->
+            let l1 = local_of_regexp e1 in
+            let l2 = local_of_regexp e2 in
+            {
+                prefixes = if l1.has_epsilon then l1.prefixes @ l2.prefixes
+                           else l1.prefixes;
+                suffixes = if l2.has_epsilon then l2.suffixes @ l1.suffixes
+                           else l2.suffixes;
+                (* Formule: F(e1@e2) = F(e1) U F(e2) U (S(e1) X P(e2)) *) 
+                facteurs = l1.facteurs @ l2.facteurs @ (produit_cartesien l1.suffixes l2.prefixes);
+                has_epsilon = l1.has_epsilon && l2.has_epsilon
+            }
+    | Star e ->
+            let l = local_of_regexp e in
+            {
+                prefixes = l.prefixes;
+                suffixes = l.suffixes;
+                (* Formule: F(e1_étoile) = F(e1) U (S(e1) X P(e2)) *)
+                facteurs = l.facteurs @ (produit_cartesien l.suffixes l.prefixes);
+                has_epsilon = true
+            }
+
 
 let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d =
     (* construit l'automate déterministe qui reconnait le langage local lang sur un alphabet de nb_local_chars caractères, qui est marqué *)
