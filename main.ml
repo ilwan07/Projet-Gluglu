@@ -84,9 +84,9 @@ let regexp_of_string (s : string) : regexp =
 
 
 let lineariser (e:regexp) : regexp * int * (int->int) =
-    (* prend une regexp et renvoie sa version linéarisée (0/1 réservé pour epsilon/sigma) + le numéro du charactère max + une fonction int->int d'oubli des marques *)
+    (* prend une regexp et renvoie sa version linéarisée (0/1 réservés pour epsilon/sigma) + le nombre de chars locaux + une fonction int->int d'oubli des marques *)
     let h = Hashtbl.create nb_chars in
-    let clock = ref 1 in
+    let clock = ref 1 in  (* commencera à 2 *)
     let rec aux (reg:regexp) : regexp =  (* construit la regexp linéaire *)
         match reg with
         | Epsilon -> Epsilon
@@ -99,7 +99,7 @@ let lineariser (e:regexp) : regexp * int * (int->int) =
         | Cat (x, y) -> Cat (aux x, aux y)
         | Star x -> Star (aux x)
     in
-    (aux e, !clock, Hashtbl.find h)
+    (aux e, !clock-1, Hashtbl.find h)
 
 
 let rec produit_cartesien (l1 : 'a list) (l2 : 'b list) : ('a * 'b) list =
@@ -277,8 +277,49 @@ let reconnait (mot:string) (automate:automate_d) : bool =
 
 
 
+
+let process_line (line:string) (automate:automate_d) =
+    (* traitement d'une ligne seule = un mot, on l'affiche si elle est reconnue par l'automate = la regexp *)
+    if reconnait line automate then print_string line
+
+let process (input:in_channel) (reg:string) =
+    (* traitement unique de toute l'entrée *)
+    (* on construit l'automate déterminisé une bonne fois pour toutes *)
+    let true_regexp = regexp_of_string reg in
+    let lin_regexp, nb_local_chars, unmarker = lineariser true_regexp in
+    let local_lang = local_of_regexp lin_regexp in
+    let auto_loc = build_automate_local local_lang nb_local_chars in
+    let automate_non_deter = unmark auto_loc unmarker in
+    let automate_final = determiniser automate_non_deter in
+    (* on traite chaque ligne une par une *)
+    try
+        while true do
+            let line = Stdlib.input_line input in
+            process_line line automate_final
+        done
+    with End_of_file -> ()
+
 let main () =
-    ()  (* TODO: logique haut niveau du programme, s'évalue au lancement *)
+    (* Vérifie que l'expression régulière est bien présente en premier
+     argument. Sinon, on affiche un message indiquant comment utiliser
+     ce programme et on quitte avec un code d'erreur de `1`. *)
+    let argc = Array.length Sys.argv in
+    if argc < 2 || argc > 3 then begin
+        Printf.printf "usage : %s regex [file]\n%!" Sys.argv.(0);
+        exit 1
+    end;
+    (* S'il y a un deuxième argument c'est qu'il faut lire dans ce fichier, sinon, on utilise l'entrée standard. *)
+    let input =
+        if (argc = 3) then Stdlib.open_in Sys.argv.(2)
+        else Stdlib.stdin
+    in
+    let reg = Sys.argv.(1) in
+    Printf.printf
+        "* Regexp you entered is '%s'\n* Reading from %s\n\n%!"
+        reg
+        (if argc = 3 then Sys.argv.(2) else "stdin");
+    process input reg;
+    if argc = 3 then Stdlib.close_in input
 
 
 let () = main ()  (* évaluer la fonction main *)
