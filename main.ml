@@ -201,8 +201,7 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
 
 
 let determiniser (automate:automate_nd) : automate_d =
-    (* déterminise un automate_nd en automate_d (attention : temps exponentiel) *)
-    (* TODO: une transition par sigma prend lapriorité sur toutes les autres : c'est la seule sortant s'il y en a une *)
+    (* déterminise un automate_nd en automate_d (attention : temps et espace exponentiel) *)
     (* amélioration possible : préalablement calculer les parties accessibles (pas de changement pire cas mais souvent mieux) *)
     let n = pow2 automate.nb_etats in
     let nchars = n-1 in
@@ -229,9 +228,10 @@ let determiniser (automate:automate_nd) : automate_d =
         (* prend une partie des états de l'automate initial et renvoie la partie des états alors accessibles en lisant a *)
         let new_part = Array.make automate.nb_etats false in
         for q=0 to automate.nb_etats-1 do
-            if partie.(q) then
+            if partie.(q) then  (* pour chaque état de la partie donnée en entrée *)
                 for q'=0 to automate.nb_etats-1 do
-                    if automate.transitions.(q).(a).(q') then new_part.(q') <- true
+                    if automate.transitions.(q).(a).(q') || automate.transitions.(q).(sigma).(q')  (* si q->q' en lisant a (on peut emprunter sigma) *)
+                    then new_part.(q') <- true
                 done
         done;
         new_part
