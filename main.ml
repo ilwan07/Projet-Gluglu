@@ -3,7 +3,7 @@
 let nb_chars = 256
 (* pour les automates utilisant des lettres et epsilon comme états : *)
 let epsilon = 0
-let sigma = 1
+let sigma = nb_chars
 
 type regexp = 
     | Epsilon
@@ -38,7 +38,7 @@ type langage_local = {
 
 let rec pow2 (n:int) : int =
     (* calcule 2 puissance n *)
-    if n=0 then 0
+    if n=0 then 1
     else 2*(pow2 (n-1))
 
 
@@ -50,6 +50,7 @@ Quelques examples:
     "((a@b)|(c@d))*" <=> "dc@ba@|*" |> regexp_of_string "dc@ba@|*"
  *)
 let regexp_of_string (s : string) : regexp =
+    print_string ("TRANSFORMATION DE LA STRING EN OBJET REGEXP\n");
     (* transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
     let stack = Stack.create () in
     let pop1 op =
@@ -84,9 +85,10 @@ let regexp_of_string (s : string) : regexp =
 
 
 let lineariser (e:regexp) : regexp * int * (int->int) =
-    (* prend une regexp et renvoie sa version linéarisée (0/1 réservés pour epsilon/sigma) + le nombre de chars locaux + une fonction int->int d'oubli des marques *)
+    print_string ("LINEARISATION DE LA REGEXP\n");
+    (* prend une regexp et renvoie sa version linéarisée (0 réservé pour epsilon) + le nombre de chars locaux + une fonction int->int d'oubli des marques *)
     let h = Hashtbl.create nb_chars in
-    let clock = ref 1 in  (* commencera à 2 *)
+    let clock = ref 0 in  (* commencera à 1 *)
     let rec aux (reg:regexp) : regexp =  (* construit la regexp linéaire *)
         match reg with
         | Epsilon -> Epsilon
@@ -98,8 +100,8 @@ let lineariser (e:regexp) : regexp * int * (int->int) =
         | Union (x, y) -> Union (aux x, aux y)
         | Cat (x, y) -> Cat (aux x, aux y)
         | Star x -> Star (aux x)
-    in
-    (aux e, !clock-1, Hashtbl.find h)
+    in let res = aux e in
+    (res, !clock, Hashtbl.find h)
 
 
 let rec produit_cartesien (l1 : 'a list) (l2 : 'b list) : ('a * 'b) list =
@@ -109,7 +111,8 @@ let rec produit_cartesien (l1 : 'a list) (l2 : 'b list) : ('a * 'b) list =
     | x :: xs -> (List.map (fun y -> (x, y)) l2) @ (produit_cartesien xs l2)
 
 
-let rec local_of_regexp (e : regexp) : langage_local = 
+let rec local_of_regexp (e : regexp) : langage_local =
+    print_string ("TRANSFORMATION DE LA REGEXP EN LANGAGE LOCAL (RECURSIF)\n");
     (* Renvoie un langage_local qui représente une regexp LINEAIRE comme le langage local associé *)
     match e with
     | Epsilon ->
@@ -159,6 +162,7 @@ let rec local_of_regexp (e : regexp) : langage_local =
 
 
 let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d =
+    print_string ("CONSTRUCTION DE L'AUTOMATE LOCAL\n");
     (* construit l'automate déterministe qui reconnait le langage local lang sur un alphabet de nb_local_chars caractères, qui est marqué *)
     let n = nb_local_chars+1 in
     let auto = {
@@ -178,6 +182,7 @@ let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d 
 
 
 let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
+    print_string ("RETIRER LE MARQUAGE DE L'AUTOMATE LOCAL\n");
     (* applique l'oubli du marquage à l'automate_d local pour créer un automate_nd *)
     let n = automate.nb_etats in
     let i = automate.initial in
@@ -186,8 +191,8 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
         (fun _ -> Array.init nb_chars
             (fun _ -> Array.make n false))
     in
-    for q = 0 to n do
-        for a = 0 to n-1 do  (* l'automate est local, il possède nb_chars_local+1 états *)
+    for q = 0 to n-1 do
+        for a = 0 to n-2 do  (* l'automate est local, il possède nb_chars_local+1 états *)
             if automate.transitions.(q).(a) <> -1 then
             trans.(q).(fct_oubli a).(automate.transitions.(q).(a)) <- true
         done
@@ -201,10 +206,11 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
 
 
 let determiniser (automate:automate_nd) : automate_d =
+    print_string ("DETERMINISER L'AUTOMATE\n");
     (* déterminise un automate_nd en automate_d (attention : temps et espace exponentiel) *)
     (* amélioration possible : préalablement calculer les parties accessibles (pas de changement pire cas mais souvent mieux) *)
     let n = pow2 automate.nb_etats in
-    let nchars = n-1 in
+    let nchars = n-2 in
     let index_of_part (part:bool array) : int =
         (* associer à une partie son indice correspondant *)
         (* à l'indice, on ajoute 1 pour le 1er élément, 2 pour le 2e, 4 pour le 3e, etc. *)
@@ -264,6 +270,7 @@ let determiniser (automate:automate_nd) : automate_d =
 
 
 let reconnait (mot:string) (automate:automate_d) : bool =
+    print_string ("RECONNAITRE LE MOT "^mot^" AVEC L'AUTOMATE DETERMINISTE\n");
     (* renvoie un bool indiquant si le mot est reconnu *)
     let delta q a =
         automate.transitions.(q).(a)
@@ -299,6 +306,18 @@ let process (input:in_channel) (reg:string) =
         done
     with End_of_file -> ()
 
+let process_once_test (word:string) (reg:string) =
+    (* traitement unique de toute l'entrée, pour tests *)
+    (* on construit l'automate déterminisé une bonne fois pour toutes *)
+    let true_regexp = regexp_of_string reg in
+    let lin_regexp, nb_local_chars, unmarker = lineariser true_regexp in
+    let local_lang = local_of_regexp lin_regexp in
+    let auto_loc = build_automate_local local_lang nb_local_chars in
+    let automate_non_deter = unmark auto_loc unmarker in
+    let automate_final = determiniser automate_non_deter in
+    (* on traite chaque ligne une par une *)
+    process_line word automate_final
+
 let main () =
     (* Vérifie que l'expression régulière est bien présente en premier
      argument. Sinon, on affiche un message indiquant comment utiliser
@@ -322,4 +341,4 @@ let main () =
     if argc = 3 then Stdlib.close_in input
 
 
-let () = main ()  (* évaluer la fonction main *)
+(* let () = main ()  (* évaluer la fonction main *) *)
