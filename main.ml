@@ -210,7 +210,7 @@ let determiniser (automate:automate_nd) : automate_d =
     (* déterminise un automate_nd en automate_d (attention : temps et espace exponentiel) *)
     (* amélioration possible : préalablement calculer les parties accessibles (pas de changement pire cas mais souvent mieux) *)
     let n = pow2 automate.nb_etats in
-    let nchars = n-2 in
+    let nchars = n-1 in
     let index_of_part (part:bool array) : int =
         (* associer à une partie son indice correspondant *)
         (* à l'indice, on ajoute 1 pour le 1er élément, 2 pour le 2e, 4 pour le 3e, etc. *)
