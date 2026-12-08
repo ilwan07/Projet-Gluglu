@@ -68,8 +68,8 @@ let regexp_of_string (s : string) : regexp =
         match c with
         | '?' -> let rexp = pop1 "?" in Stack.push (Union (rexp, Epsilon)) stack
         | '*' -> let rexp = pop1 "*" in Stack.push (Star rexp) stack
-        | '|' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
-        | '@' -> let (l, r) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
+        | '|' -> let (r, l) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
+        | '@' -> let (r, l) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
         | '.' -> Stack.push (L sigma) stack
         | _ -> let code = Char.code c in
                if code >= 1 && code < nb_chars then Stack.push (L code) stack
