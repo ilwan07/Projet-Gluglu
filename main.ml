@@ -1,6 +1,6 @@
 (* définition des types et constantes *)
 (* un caractère a est représenté par l'entier int_of_char a, epsilon est représenté par le caractère de code 0 *)
-let nb_chars = 256
+let nb_chars = 128
 (* pour les automates utilisant des lettres et epsilon comme états : *)
 let epsilon = 0
 let sigma = 1
@@ -297,18 +297,6 @@ let process (input:in_channel) (reg:string) =
             process_line line automate_final
         done
     with End_of_file -> ()
-
-let process_once_test (word:string) (reg:string) =
-    (* traitement unique de toute l'entrée, pour tests *)
-    (* on construit l'automate déterminisé une bonne fois pour toutes *)
-    let true_regexp = regexp_of_string reg in
-    let lin_regexp, nb_local_chars, unmarker = lineariser true_regexp in
-    let local_lang = local_of_regexp lin_regexp in
-    let auto_loc = build_automate_local local_lang nb_local_chars in
-    let automate_non_deter = unmark auto_loc unmarker in
-    let automate_final = determiniser automate_non_deter in
-    (* on traite chaque ligne une par une *)
-    process_line word automate_final
 
 let main () =
     (* Vérifie que l'expression régulière est bien présente en premier

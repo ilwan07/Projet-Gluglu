@@ -1,0 +1,27 @@
+# Projet Gluglu™ : Mange la RAM jusqu'à ce qu'il n'y en ai plus
+
+**Version simplifiée de grep permettant de reconnaître un mot par une expression régulière.**
+
+### Compilation
+
+Compiler le programme avec `ocamlc main.ml -o mygrep`.
+
+### Utilisation
+
+`./mygrep regexp [fichier]`
+avec `regexp` l'expression régulière en notation postfixe, les opérateurs doivent être explicités :
+
+- `@` pour la concaténation
+- `|` pour l'alternative
+- `*` pour répéter autant de fois qu'on veut (y compris zéro fois)
+- `?` pour répéter zéro ou une fois
+- `.` pour remplacer n'importe quel caractère
+
+et `[fichier]` un fichier texte éventuel dans lequel rechercher un mot.
+Si le fichier n'est pas fourni, les mots à reconnaître doivent être passés dans l'entrée standard.
+
+Le programme va alors être exécuté ligne par ligne, et affichera les lignes qui satisfont l'expression régulière.
+
+### ⚠️ Attention, warning, achtung : Note concernant la complexité de l'algorithme
+
+Le choix qui a été fait est de déterminiser l'automate de Glushkov, ce qui permet de reconnaître un mot en temps linéaire une fois l'automate déterminiser, mais l'étape de déterminisation est elle exponentielle en la taille de la regexp, en temps en en espace. Cela peut mener à une attente initial longue et à une forte consommation de la mémoire pour les regexp longues, particulièrement à partir de 10 lettres utilisées.
