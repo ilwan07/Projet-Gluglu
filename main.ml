@@ -36,11 +36,6 @@ type langage_local = {
     has_epsilon: bool
 }
 
-let rec pow2 (n:int) : int =
-    (* calcule 2 puissance n *)
-    if n=0 then 1
-    else 2*(pow2 (n-1))
-
 
 (* Inspiré de https://en.wikipedia.org/wiki/Reverse_Polish_notation
 Quelques examples:
@@ -181,7 +176,7 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
     (* applique l'oubli du marquage à l'automate_d local pour créer un automate_nd *)
     let n = automate.nb_etats in
     let i = automate.initial in
-    let t = Array.init n (fun j -> automate.terminaux.(j)) in
+    let t = Array.copy automate.terminaux in
     let trans = Array.init n
         (fun _ -> Array.init nb_chars
             (fun _ -> Array.make n false))
@@ -202,27 +197,6 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
 
 let determiniser (automate:automate_nd) : automate_d =
     (* déterminise un automate_nd en automate_d (attention : temps et espace exponentiel) *)
-    (* amélioration possible : préalablement calculer les parties accessibles (pas de changement pire cas mais souvent mieux) *)
-    let n = pow2 automate.nb_etats in
-    let index_of_part (part:bool array) : int =
-        (* associer à une partie son indice correspondant *)
-        (* à l'indice, on ajoute 1 pour le 1er élément, 2 pour le 2e, 4 pour le 3e, etc. *)
-        let index = ref 0 in
-        Array.iteri (fun i b -> index := !index + (if b then pow2 i else 0)) part;
-        !index
-    in
-    let part_of_index (i:int) : bool array =
-        (* inversement, donne la partie associée à l'index *)
-        let arr = Array.make automate.nb_etats false in
-        let index = ref i in
-        let counter = ref automate.nb_etats in
-        while !counter >= 0 do
-            if !index mod 2 = 1 then arr.(automate.nb_etats-(!counter)) <- true;
-            index := !index/2;
-            decr counter
-        done;
-        arr
-    in
     let delta_partie (partie:bool array) (a:int) : bool array =
         (* prend une partie des états de l'automate initial et renvoie la partie des états alors accessibles en lisant a *)
         let new_part = Array.make automate.nb_etats false in
@@ -235,9 +209,33 @@ let determiniser (automate:automate_nd) : automate_d =
         done;
         new_part
     in
+    let parties_utiles () : int * (bool array->int) * (int->bool array) =
+        (* détecte les parties accessibles de l'automate des parties pour éviter de toutes les utiliser *)
+        (* renvoie le nombre de partiesà utiliser, et une fonction de passage de la partie à l'indexe, et inversement, avec des index à partirde 0 et qui se suivent *)
+        let to_process = Stack.create () in  (* parties à traiter *)
+        let () = Stack.push (Array.init automate.nb_etats (fun i->i=automate.initial)) to_process in  (* partie de l'élément initial *)
+        let counter = ref 0 in
+        let get_index = Hashtbl.create automate.nb_etats in
+        let get_part = Hashtbl.create automate.nb_etats in
+        while not (Stack.is_empty to_process) do
+            let partie = Stack.pop to_process in
+            match Hashtbl.find_opt get_index partie with
+            | Some _ -> ()  (* on ne traite pas une partie déjà considérée auparavant *)
+            | None -> begin
+                      Hashtbl.add get_index partie !counter;
+                      Hashtbl.add get_part !counter partie;
+                      incr counter;
+                      for c=0 to nb_chars-1 do  (* lire chaque caractère depuis la partie *)
+                          Stack.push (delta_partie partie c) to_process
+                      done
+                      end
+        done;
+        !counter, Hashtbl.find get_index, Hashtbl.find get_part
+    in
+    let n, index_of_part, part_of_index = parties_utiles () in
     let ad = {
               nb_etats=n;
-              initial=pow2 automate.initial;
+              initial=index_of_part (Array.init automate.nb_etats (fun i->i=automate.initial));
               terminaux=Array.make n false;
               transitions=Array.init n (fun _ -> Array.make nb_chars (-1))
              } in
@@ -305,8 +303,7 @@ let main () =
     let argc = Array.length Sys.argv in
     if argc < 2 || argc > 3 then begin
         Printf.printf "usage : %s regex [file]\n%!" Sys.argv.(0);
-        exit 1
-    end;
+    end else
     (* S'il y a un deuxième argument c'est qu'il faut lire dans ce fichier, sinon, on utilise l'entrée standard. *)
     let input =
         if (argc = 3) then Stdlib.open_in Sys.argv.(2)
