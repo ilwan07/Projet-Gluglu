@@ -24,4 +24,4 @@ Le programme va alors être exécuté ligne par ligne, et affichera les lignes q
 
 ### ⚠️ Attention, warning, achtung : Note concernant la complexité de l'algorithme
 
-Le choix qui a été fait est de déterminiser l'automate de Glushkov, ce qui permet de reconnaître un mot en temps linéaire une fois l'automate déterminiser, mais l'étape de déterminisation est elle exponentielle en la taille de la regexp, en temps en en espace. Cela peut mener à une attente initial longue et à une forte consommation de la mémoire pour les regexp longues, particulièrement à partir de 10 lettres utilisées.
+Le choix qui a été fait est de déterminiser l'automate de Glushkov, ce qui permet de reconnaître un mot en temps linéaire une fois l'automate déterminisé, mais l'étape de déterminisation est elle exponentielle en la taille de la regexp, en temps en en espace. Cela peut mener à une attente initial longue et à une forte consommation de la mémoire pour les regexp longues, particulièrement à partir de 10 lettres utilisées.
