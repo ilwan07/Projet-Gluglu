@@ -2,4 +2,5 @@
 *.exe
 *.cmi
 *.cmo
+mygrep
 .DS_Store

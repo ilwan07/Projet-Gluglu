@@ -102,6 +102,7 @@ let et_eps (stk : regexp Stack.t) : regexp =
 
 
 let regexp_of_string regs =
+    (* transforme une string en regexp prise en notation infixe *)
     let rec deparentheseuse index =
     (*considère la string regs à partir de index et renvoie la regexp associée à l'expression jusqu'à la parenthese fermante associée*)
         let stk = Stack.create () in
@@ -112,9 +113,10 @@ let regexp_of_string regs =
                     Stack.push reg stk;
                     i := ni
                     end
-            else
+            else begin
             Stack.push (L (int_of_char regs.[!i])) stk;
             incr i
+            end
         done;
         (et_eps (rev_stack stk), !i+1)
     in
