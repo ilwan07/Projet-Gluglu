@@ -3,7 +3,7 @@
 let nb_chars = 128
 (* pour les automates utilisant des lettres et epsilon comme états : *)
 let epsilon = 0
-let sigma = 1
+let sigma = int_of_char '.'
 
 type regexp = 
     | Epsilon
@@ -12,8 +12,13 @@ type regexp =
     | Cat of regexp*regexp
     | Star of regexp
 
-exception Invalid_regexp of string
+exception Invalid_regexp
 exception Break
+exception Retour of regexp
+
+let etoile = int_of_char '*'
+let union = int_of_char '|'
+let ptinter = int_of_char '?'
 
 type automate_nd = {
     nb_etats: int;
@@ -44,38 +49,78 @@ Quelques examples:
     "(a|c)@(b|d)" <=> "db|ca|@" |> regexp_of_string "db|ca|@"
     "((a@b)|(c@d))*" <=> "dc@ba@|*" |> regexp_of_string "dc@ba@|*"
  *)
-let regexp_of_string (s : string) : regexp =
-    (* transforme une chaîne de caractères en la regexp qu'il représente, en écriture postfixe, tous les opérateurs sont explicites, c.f. tp thompson *)
-    let stack = Stack.create () in
-    let pop1 op =
-        (* pops une expression régulière pour un opérateur unaire *)
-        match Stack.pop_opt stack with
-        | Some e -> e
-        | None -> raise (Invalid_regexp ("Pas assez d'opérandes pour l'opérateur " ^ op))
+let rev_stack stk =
+    (*renvoie une pile qui est le renversé de stk*)
+    let kts = Stack.create () in
+    while not (Stack.is_empty stk) do
+        Stack.push (Stack.pop stk) kts
+    done;
+    kts
+
+let rec cat_bourrin (stk : regexp Stack.t) : regexp =
+    (*Concatène bètement lees regexp de la stack*)
+    match Stack.pop_opt stk with
+    | None -> raise Invalid_regexp
+    | Some x -> if (Stack.length stk) = 0
+                then x
+                else Cat (x, cat_bourrin stk)
+
+let rec onion (stk : regexp Stack.t) : regexp =
+    (* applique l'union à des blocs regexp où l'etoile et le point d'interrogation ont déjà été gérés*)
+    let wstk = Stack.create () in
+    try
+    while not (Stack.is_empty stk) do
+        match Stack.pop stk with
+        | L x -> if x = union then raise (Retour (Union (cat_bourrin (rev_stack wstk), onion stk)))
+                else Stack.push (L x) wstk
+        | x -> Stack.push x wstk
+    done;
+    cat_bourrin (rev_stack wstk)
+    with Retour x -> x
+ 
+
+let et_eps (stk : regexp Stack.t) : regexp =
+    (*prend une regexp sans parenthèses et applique les étoiles et points d'interrogation*)
+    let wstk = Stack.create () in
+    while not (Stack.is_empty stk) do
+        match Stack.pop stk with
+        | L x -> if x = etoile then begin
+                                    match Stack.pop_opt wstk with
+                                    | None -> raise Invalid_regexp
+                                    | Some y -> Stack.push (Star y) wstk
+                                    end
+                else if x = ptinter then begin
+                                    match Stack.pop_opt wstk with
+                                    | None -> raise Invalid_regexp
+                                    | Some y -> Stack.push (Union (y, Epsilon)) wstk
+                                    end
+                else Stack.push (L x) wstk
+        | x -> Stack.push x wstk
+    done;
+    onion (rev_stack wstk)
+
+
+
+let regexp_of_string regs =
+    let rec deparentheseuse index =
+    (*considère la string regs à partir de index et renvoie la regexp associée à l'expression jusqu'à la parenthese fermante associée*)
+        let stk = Stack.create () in
+        let i = ref index in
+        while (!i < String.length regs) && (regs.[!i]<>')') do
+            if regs.[!i] = '('
+                then begin let (reg, ni) = deparentheseuse (!i+1) in
+                    Stack.push reg stk;
+                    i := ni
+                    end
+            else
+            Stack.push (L (int_of_char regs.[!i])) stk;
+            incr i
+        done;
+        (et_eps (rev_stack stk), !i+1)
     in
-    let pop2 op =
-        (* extrait deux valeurs d'expressions régulières pour les opérateurs binaires *)
-        match Stack.pop_opt stack, Stack.pop_opt stack with
-        | Some left, Some right -> (left, right)
-        | _ -> raise (Invalid_regexp ("Pas assez d'opérandes pour l'opérateur " ^ op))
-    in
-    String.iter (fun c ->
-        match c with
-        | '?' -> let rexp = pop1 "?" in Stack.push (Union (rexp, Epsilon)) stack
-        | '*' -> let rexp = pop1 "*" in Stack.push (Star rexp) stack
-        | '|' -> let (r, l) = pop2 (String.make 1 c) in Stack.push (Union (l, r)) stack
-        | '@' -> let (r, l) = pop2 (String.make 1 c) in Stack.push (Cat (l, r)) stack
-        | '.' -> Stack.push (L sigma) stack
-        | _ -> let code = Char.code c in
-               if code >= 1 && code < nb_chars then Stack.push (L code) stack
-               else raise (Invalid_regexp ("Charactère hors range"))
-    ) s;
-    match Stack.pop_opt stack with
-    (* dépile l'unique élément restant = une expression régulière finale *)
-    | Some res ->
-            if Stack.is_empty stack then res
-            else raise (Invalid_regexp "Opérandes superflus restent sur la pile")
-    | None -> raise (Invalid_regexp "Expression régulière est vide")
+    let (youpi, _) = deparentheseuse 0 in
+    youpi
+
 
 
 let lineariser (e:regexp) : regexp * int * (int->int) =
