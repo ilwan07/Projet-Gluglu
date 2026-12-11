@@ -20,8 +20,10 @@ avec `regexp` l'expression régulière en notation postfixe, les opérateurs doi
 et `[fichier]` un fichier texte éventuel dans lequel rechercher un mot.
 Si le fichier n'est pas fourni, les mots à reconnaître doivent être passés dans l'entrée standard.
 
-Le programme va alors être exécuté ligne par ligne, et affichera les lignes qui satisfont l'expression régulière.
+Le programme va alors être exécuté ligne par ligne, et affichera les lignes qui contiennent un/des morceau(x) de texte qui satisfait/satisfont la regexp, affichés en rouge (même affichage que pour grep).
 
 ### ⚠️ Attention, warning, achtung : Note concernant la complexité de l'algorithme
 
 Le choix qui a été fait est de déterminiser l'automate de Glushkov, ce qui permet de reconnaître un mot en temps linéaire une fois l'automate déterminisé, mais l'étape de déterminisation est dans le pire cas exponentielle en la taille de la regexp, en temps et en espace. Cela peut mener à une attente initiale longue et à une forte consommation de la mémoire pour les regexp longues, mais dans l'immense majorité des cas l'optimisation permet un temps de traitement largement raisonnable.
+
+De plus, afin de pouvoir tester la regexp sur des morceaux de mots  seulement, à la manière de grep, le test d'appartenance au langage est effectué une fois pour chaque caractère dans le pire cas, ce qui peut donner un temps de recherche long (environ 2 secondes sur le ficher frncais.txt).

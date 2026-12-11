@@ -260,24 +260,40 @@ let determiniser (automate:automate_nd) : automate_d =
     ad
 
 
-let reconnait (mot:string) (automate:automate_d) : bool =
-    (* renvoie un bool indiquant si le mot est reconnu *)
+let reconnait (automate:automate_d) (mot:string) (depart:int) : int option =
+    (* renvoie un Some x indiquant si le mot, qui commence à depart inclus, est reconnu jusqu'à x inclus, qui est maximal, None sinon *)
     let delta q a =
         automate.transitions.(q).(a)
     in
+    let maxmatch = ref None in
     let n = String.length mot in
     let rec move q index =
-        if index = n then q
+        if automate.terminaux.(q) then maxmatch := Some (index-1);
+        if index = n then ()
         else move (delta q (int_of_char mot.[index])) (index+1)
     in
-    automate.terminaux.(move automate.initial 0)
-
-
+    move automate.initial depart;
+    !maxmatch
 
 
 let process_line (line:string) (automate:automate_d) =
     (* traitement d'une ligne seule = un mot, on l'affiche si elle est reconnue par l'automate = la regexp *)
-    if reconnait line automate then print_string (line^"\n")
+    (* on match le plus tôt possible, puis on continue avec la suite *)
+    let had_match = ref false in
+    let display_str = ref "" in
+    let rec verif i = (* affiche si la ligne satisfait la regexp en partant de i et jusqu'à un certain point, pour toute position i pertinente *)
+        if i<String.length line then
+        match reconnait automate line i with
+        | None -> begin display_str := !display_str ^ (String.make 1 line.[i]); verif (i+1) end
+        | Some j -> begin
+                    let matched = String.init (j-i+1) (fun p->line.[i+p]) in
+                    display_str := !display_str ^ ("\027[31m"^matched^"\027[0m");
+                    had_match := true;
+                    verif (j+1)
+                    end
+    in verif 0;
+    if !had_match then print_string (!display_str^"\n")
+
 
 let process (input:in_channel) (reg:string) =
     (* traitement unique de toute l'entrée *)
