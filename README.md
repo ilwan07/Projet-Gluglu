@@ -9,10 +9,9 @@ Compiler le programme avec `ocamlc main.ml -o mygrep`.
 ### Utilisation
 
 `./mygrep regexp [fichier]`
-avec `regexp` l'expression régulière en notation postfixe, les opérateurs doivent être explicités :
+avec `regexp` l'expression régulière en notation infixe (notation naturelle, les espaces sont considérés comme des caractères), les opérateurs doivent être explicités à l'exception de la concaténation qui est implicite :
 
-- `@` pour la concaténation
-- `|` pour l'alternative
+- `|` pour l'union
 - `*` pour répéter autant de fois qu'on veut (y compris zéro fois)
 - `?` pour répéter zéro ou une fois
 - `.` pour remplacer n'importe quel caractère
