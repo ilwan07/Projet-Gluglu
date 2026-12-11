@@ -42,13 +42,6 @@ type langage_local = {
 }
 
 
-(* Inspiré de https://en.wikipedia.org/wiki/Reverse_Polish_notation
-Quelques examples:
-    Notation infixe <=> Notation postfixe |> Utilisation de regexp_of_string
-    "a@b" <=> "ab@" |> regexp_of_string "ab@"
-    "(a|c)@(b|d)" <=> "db|ca|@" |> regexp_of_string "db|ca|@"
-    "((a@b)|(c@d))*" <=> "dc@ba@|*" |> regexp_of_string "dc@ba@|*"
- *)
 let rev_stack stk =
     (*renvoie une pile qui est le renversé de stk*)
     let kts = Stack.create () in
@@ -58,7 +51,7 @@ let rev_stack stk =
     kts
 
 let rec cat_bourrin (stk : regexp Stack.t) : regexp =
-    (*Concatène bètement lees regexp de la stack*)
+    (*Concatène bêtement les regexps de la stack*)
     match Stack.pop_opt stk with
     | None -> raise Invalid_regexp
     | Some x -> if (Stack.length stk) = 0
