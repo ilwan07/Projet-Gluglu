@@ -329,7 +329,11 @@ let process_line (line:string) (automate:automate_d) =
                     let matched = String.init (j-i+1) (fun p->line.[i+p]) in
                     display_str := !display_str ^ ("\027[31m"^matched^"\027[0m");
                     had_match := true;
-                    verif (j+1)
+                    if j<i then begin  (* avancer quand même si le mot vide est matché *)
+                        display_str := !display_str ^ (String.make 1 line.[i]);
+                        verif (i+1)
+                    end
+                    else verif (j+1)
                     end
     in verif 0;
     if !had_match then print_string (!display_str^"\n")
