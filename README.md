@@ -25,4 +25,4 @@ Le programme va alors être exécuté ligne par ligne, et affichera les lignes q
 
 Le choix qui a été fait est de déterminiser l'automate de Glushkov, ce qui permet de reconnaître un mot en temps linéaire une fois l'automate déterminisé, mais l'étape de déterminisation est dans le pire cas exponentielle en la taille de la regexp, en temps et en espace. Cela peut mener à une attente initiale longue et à une forte consommation de la mémoire pour les regexp longues, mais dans l'immense majorité des cas l'optimisation permet un temps de traitement largement raisonnable.
 
-De plus, afin de pouvoir tester la regexp sur des morceaux de mots  seulement, à la manière de grep, le test d'appartenance au langage est effectué une fois pour chaque caractère dans le pire cas, ce qui peut donner un temps de recherche long (environ 2 secondes sur le ficher francais.txt).
+De plus, afin de pouvoir tester la regexp sur des morceaux de mots  seulement, à la manière de grep, le test d'appartenance au langage est effectué une fois pour chaque caractère dans le pire cas, ce qui peut donner un temps de recherche long (environ 1 seconde sur le ficher francais.txt).

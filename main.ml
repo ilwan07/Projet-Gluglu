@@ -31,7 +31,8 @@ type automate_d = {
     nb_etats: int;  (* pour l'automate local, c'est égal à nb_chars_local+1 *)
     initial: int;
     terminaux: bool array;
-    transitions: int array array (* transitions.(q).(a) donne le sommet obtenu par lecture de a depuis q, -1 s'il n'existe pas *)
+    transitions: int array array; (* transitions.(q).(a) donne le sommet obtenu par lecture de a depuis q, -1 s'il n'existe pas *)
+    coaccessibles: bool array  (* permet de savoir si un état est coaccessible, ou un array vide si non utilisé *)
 }
 
 type langage_local = {
@@ -200,7 +201,8 @@ let build_automate_local (lang:langage_local) (nb_local_chars:int) : automate_d 
                 nb_etats=n;
                 initial=0;
                 terminaux=Array.make n false;
-                transitions=Array.init n (fun _ -> Array.make n (-1))
+                transitions=Array.init n (fun _ -> Array.make n (-1));
+                coaccessibles=[||]
                 } in
     (* états terminaux *)
     List.iter (fun c -> auto.terminaux.(c) <- true) lang.suffixes;
@@ -235,6 +237,38 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
     }
 
 
+let graphe_miroir (g:int array array) : int array array =
+    (* renvoie les transitions du graphe miroir *)
+    let n = Array.length g in
+    let nb_labels = Array.length g.(0) in
+    let miroir = Array.init n (fun _ -> Array.make nb_labels (-1)) in
+    for u=0 to n-1 do
+        for a=0 to nb_labels-1 do
+            if g.(u).(a) >= 0 then miroir.(g.(u).(a)).(a) <- u
+        done
+    done;
+    miroir
+
+
+let update_coaccessibles (auto:automate_d) : unit =
+    (* prend un automate avec les utiles initialisés à false, et remplit l'array pour savoir si les sommets sont utiles *)
+    let n = auto.nb_etats in
+    let miroir = graphe_miroir auto.transitions in
+    (* on effectue un dfs dans le graphe miroir, en notant les sommets rencontrés comme co-accessibles dans le graphe d'origine *)
+    let rec visiter (u:int) : unit =
+        if not auto.coaccessibles.(u) then begin  (* on utilise auto.coaccessibles comme l'array des sommets vus *)
+            auto.coaccessibles.(u) <- true;
+            for a=0 to nb_chars-1 do
+                if miroir.(u).(a) >= 0
+                then visiter miroir.(u).(a)
+            done
+        end
+    in
+    for s=0 to n-1 do
+        (* on effectue le dfs depuis chaque état terminal *)
+        if auto.terminaux.(s) then visiter s
+    done
+
 let determiniser (automate:automate_nd) : automate_d =
     (* déterminise un automate_nd en automate_d (attention : temps et espace exponentiel) *)
     let delta_partie (partie:bool array) (a:int) : bool array =
@@ -251,7 +285,7 @@ let determiniser (automate:automate_nd) : automate_d =
     in
     let parties_utiles () : int * (bool array->int) * (int->bool array) =
         (* détecte les parties accessibles de l'automate des parties pour éviter de toutes les utiliser *)
-        (* renvoie le nombre de partiesà utiliser, et une fonction de passage de la partie à l'indexe, et inversement, avec des index à partirde 0 et qui se suivent *)
+        (* renvoie le nombre de parties à utiliser, et une fonction de passage de la partie à l'indexe, et inversement, avec des index à partirde 0 et qui se suivent *)
         let to_process = Stack.create () in  (* parties à traiter *)
         let () = Stack.push (Array.init automate.nb_etats (fun i->i=automate.initial)) to_process in  (* partie de l'élément initial *)
         let counter = ref 0 in
@@ -277,7 +311,8 @@ let determiniser (automate:automate_nd) : automate_d =
               nb_etats=n;
               initial=index_of_part (Array.init automate.nb_etats (fun i->i=automate.initial));
               terminaux=Array.make n false;
-              transitions=Array.init n (fun _ -> Array.make nb_chars (-1))
+              transitions=Array.init n (fun _ -> Array.make nb_chars (-1));
+              coaccessibles=Array.make n false
              } in
     (* déterminer parties terminales *)
     for sp=0 to n-1 do  (* itération sur chaque partie (par index) *)
@@ -297,6 +332,7 @@ let determiniser (automate:automate_nd) : automate_d =
             ad.transitions.(sp).(c) <- index_of_part (delta_partie (part_of_index sp) c)
         done
     done;
+    update_coaccessibles ad;
     ad
 
 
@@ -309,7 +345,7 @@ let reconnait (automate:automate_d) (mot:string) (depart:int) : int option =
     let n = String.length mot in
     let rec move q index =
         if automate.terminaux.(q) then maxmatch := Some (index-1);
-        if index = n then ()
+        if index = n || not automate.coaccessibles.(q) then ()  (* on s'arrête à la fin ou si on est sûr de ne jamais matcher *)
         else move (delta q (int_of_char mot.[index])) (index+1)
     in
     move automate.initial depart;
