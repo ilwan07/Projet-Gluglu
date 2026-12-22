@@ -237,21 +237,25 @@ let unmark (automate:automate_d) (fct_oubli:int->int) : automate_nd =
     }
 
 
-let graphe_miroir (g:int array array) : int array array =
-    (* renvoie les transitions du graphe miroir *)
+let graphe_miroir (g:int array array) : bool array array array =
+    (* renvoie les transitions du graphe_nd miroir *)
     let n = Array.length g in
     let nb_labels = Array.length g.(0) in
-    let miroir = Array.init n (fun _ -> Array.make nb_labels (-1)) in
+    let miroir = Array.init n
+        (fun _ -> Array.init nb_labels
+            (fun _ -> Array.make n false))
+    in
     for u=0 to n-1 do
         for a=0 to nb_labels-1 do
-            if g.(u).(a) >= 0 then miroir.(g.(u).(a)).(a) <- u
+            let u' = g.(u).(a) in
+            if u' >= 0 then miroir.(u').(a).(u) <- true
         done
     done;
     miroir
 
 
 let update_coaccessibles (auto:automate_d) : unit =
-    (* prend un automate avec les utiles initialisés à false, et remplit l'array pour savoir si les sommets sont utiles *)
+    (* prend un automate avec les co-accessibles initialisés à false, et remplit l'array pour savoir si les sommets sont co-accessibles *)
     let n = auto.nb_etats in
     let miroir = graphe_miroir auto.transitions in
     (* on effectue un dfs dans le graphe miroir, en notant les sommets rencontrés comme co-accessibles dans le graphe d'origine *)
@@ -259,8 +263,7 @@ let update_coaccessibles (auto:automate_d) : unit =
         if not auto.coaccessibles.(u) then begin  (* on utilise auto.coaccessibles comme l'array des sommets vus *)
             auto.coaccessibles.(u) <- true;
             for a=0 to nb_chars-1 do
-                if miroir.(u).(a) >= 0
-                then visiter miroir.(u).(a)
+                Array.iteri (fun v has_edge -> if has_edge then visiter v) miroir.(u).(a)
             done
         end
     in
@@ -270,7 +273,7 @@ let update_coaccessibles (auto:automate_d) : unit =
     done
 
 let determiniser (automate:automate_nd) : automate_d =
-    (* déterminise un automate_nd en automate_d (attention : temps et espace exponentiel) *)
+    (* déterminise un automate_nd en automate_d *)
     let delta_partie (partie:bool array) (a:int) : bool array =
         (* prend une partie des états de l'automate initial et renvoie la partie des états alors accessibles en lisant a *)
         let new_part = Array.make automate.nb_etats false in
